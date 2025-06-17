@@ -1,0 +1,77 @@
+pipeline {
+    agent any
+
+    parameters {
+        choice(name: 'RUN_MODE', choices: ['remote', 'local'], description: 'Select execution mode')
+    }
+
+    environment {
+        IMAGE_NAME = 'your-dockerhub-username/selenium-ui-tests:latest'
+        DOCKERHUB_USERNAME = credentials('dockerhub-username')
+        DOCKERHUB_PASSWORD = credentials('dockerhub-password')
+    }
+
+    tools {
+        maven 'Maven3'
+        jdk 'JDK11'
+    }
+
+    stages {
+        stage('Checkout Code') {
+            steps {
+                git url: 'https://github.com/your-org/your-repo.git'
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                script {
+                    bat 'docker build -t %IMAGE_NAME% .'
+                }
+            }
+        }
+
+        stage('Push Docker Image to Hub') {
+            steps {
+                script {
+                    bat "docker login -u %DOCKERHUB_USERNAME% -p %DOCKERHUB_PASSWORD%"
+                    bat "docker push %IMAGE_NAME%"
+                }
+            }
+        }
+
+        stage('Start Grid (for remote only)') {
+            when {
+                expression { params.RUN_MODE == 'remote' }
+            }
+            steps {
+                bat 'docker-compose -f docker-compose.yml up -d'
+            }
+        }
+
+        stage('Run Tests') {
+            steps {
+                echo "Running tests in ${params.RUN_MODE} mode..."
+                bat "docker run --rm -e RUN_MODE=${params.RUN_MODE} %IMAGE_NAME%"
+            }
+        }
+
+        stage('Publish Report') {
+            steps {
+                publishHTML([
+                    reportDir: 'test-output',
+                    reportFiles: 'emailable-report.html',
+                    reportName: 'Test Report',
+                    alwaysLinkToLastBuild: true,
+                    keepAll: true
+                ])
+            }
+        }
+    }
+
+    post {
+        always {
+            echo "Pipeline execution completed in ${params.RUN_MODE} mode."
+        }
+    }
+}

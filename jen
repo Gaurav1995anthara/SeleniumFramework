@@ -1,0 +1,56 @@
+pipeline {
+    agent any
+
+    parameters {
+        choice(name: 'RUN_MODE', choices: ['remote', 'local'], description: 'Select execution mode')
+    }
+
+    tools {
+        maven 'Maven3'   // Make sure 'Maven3' is configured in Jenkins tools
+        jdk 'JDK11'      // Make sure 'JDK11' is configured in Jenkins tools
+    }
+
+    stages {
+        stage('Checkout Code') {
+            steps {
+                git url: 'https://github.com/your-org/your-repo.git'  // Replace with actual repo
+            }
+        }
+
+        stage('Start Grid') {
+            when {
+                expression { params.RUN_MODE == 'remote' }
+            }
+            steps {
+                bat 'docker-compose -f docker-compose.yml up -d'
+            }
+        }
+
+        stage('Run Tests') {
+            steps {
+                echo "Running tests in ${params.RUN_MODE} mode..."
+                bat """
+                    mvn clean test -DsuiteXmlFile=testng.xml -Dremote=${params.RUN_MODE == 'remote'}
+                """
+            }
+        }
+
+        stage('Publish Report') {
+            steps {
+                publishHTML([
+                    reportDir: 'test-output',
+                    reportFiles: 'emailable-report.html',
+                    reportName: 'Test Report',
+                    alwaysLinkToLastBuild: true,
+                    keepAll: true
+                ])
+            }
+        }
+    }
+
+    post {
+        always {
+            echo "Pipeline execution completed in ${params.RUN_MODE} mode."
+        }
+    }
+}
