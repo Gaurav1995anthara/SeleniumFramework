@@ -69,7 +69,8 @@ public class TestAllureListener implements ITestListener {
 			saveScreenshotPNG(DriverFactory.getDriver());
 		}
 		// Save a log on allure.
-		saveTextLog(getTestMethodName(iTestResult) + " failed and screenshot taken!");		
+		saveTextLog(getTestMethodName(iTestResult) + " failed and screenshot taken!");	
+		
 	}
 
 	@Override
